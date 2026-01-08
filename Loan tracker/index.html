@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Зээл шүүгч 2.0</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 30px;
+      background-color: lavender;
+    }
+
+    h1,
+    h2 {
+      color: #2c3e50;
+    }
+
+    label,
+    input,
+    button {
+      margin: 5px 0;
+      display: block;
+    }
+
+    input {
+      padding: 8px;
+      width: 300px;
+    }
+
+    button {
+      padding: 10px;
+      background-color: #27ae60;
+      color: white;
+      border: none;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    button:hover {
+      background-color: #219150;
+    }
+
+    table {
+      width: 100%;
+      margin-top: 20px;
+      border-collapse: collapse;
+      background: white;
+    }
+
+    th,
+    td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: left;
+    }
+
+    th {
+      background-color: #eee;
+    }
+
+    .action-btn {
+      padding: 5px 10px;
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    .action-btn:hover {
+      background-color: #c0392b;
+    }
+
+    .mark-btn {
+      background-color: #2980b9;
+    }
+
+    .mark-btn:hover {
+      background-color: #2471a3;
+    }
+
+    .totals {
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    #searchInput {
+      padding: 8px;
+      width: 300px;
+      margin-top: 10px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Зээлийн түүх-Барс ГА-13 </h1>
+
+  <form id="loanForm">
+    <label for="supplier">Зээлдэгч: </label>
+    <input type="text" id="supplier" required>
+
+    <label for="amount">Зээлийн хэмжээ:</label>
+    <input type="number" id="amount" required min="1">
+
+    <label for="date">Огноо:</label>
+    <input type="date" id="date" required>
+
+    <button type="submit">Зээл нэмэх</button>
+  </form>
+
+  <h2>Хүлээгдэж буй зээлүүд</h2>
+  <table id="pendingTable">
+    <thead>
+      <tr>
+        <th>Зээлдэгч</th>
+        <th>хэмжээ</th>
+        <th>Огноо</th>
+        <th>Үйлдэл</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="totals" id="pendingTotal"></div>
+
+  <h2>Төлөгдсөн зээлүүд</h2>
+  <table id="collectedTable">
+    <thead>
+      <tr>
+        <th>Зээлдэгч</th>
+        <th>хэмжээ</th>
+        <th>Огноо</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="totals" id="collectedTotal"></div>
+
+  <h2>Зээл хайх</h2>
+  <input type="text" id="searchInput" placeholder="Enter supplier name..." />
+  <table id="searchTable">
+    <thead>
+      <tr>
+        <th>Зээлдэгч</th>
+        <th>хэмжээ</th>
+        <th>Огноо</th>
+        <th>Төлөв</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const loanForm = document.getElementById('loanForm');
+    const pendingTable = document.getElementById('pendingTable').querySelector('tbody');
+    const collectedTable = document.getElementById('collectedTable').querySelector('tbody');
+    const pendingTotalDiv = document.getElementById('pendingTotal');
+    const collectedTotalDiv = document.getElementById('collectedTotal');
+    const searchInput = document.getElementById('searchInput');
+    const searchTable = document.getElementById('searchTable').querySelector('tbody');
+
+    let pendingLoans = JSON.parse(localStorage.getItem('pendingLoans') || '[]');
+    let collectedLoans = JSON.parse(localStorage.getItem('collectedLoans') || '[]');
+
+    function saveData() {
+      localStorage.setItem('pendingLoans', JSON.stringify(pendingLoans));
+      localStorage.setItem('collectedLoans', JSON.stringify(collectedLoans));
+    }
+
+    function renderLoans() {
+      pendingTable.innerHTML = '';
+      collectedTable.innerHTML = '';
+      searchTable.innerHTML = '';
+      let pendingTotal = 0;
+      let collectedTotal = 0;
+
+      pendingLoans.sort((a, b) => new Date(b.date) - new Date(a.date));
+      collectedLoans.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      pendingLoans.forEach((loan, index) => {
+        pendingTotal += Number(loan.amount);
+        const row = document.createElement('tr');
+        row.innerHTML = `
+        <td>${loan.supplier}</td>
+        <td>$${loan.amount}</td>
+        <td>${loan.date}</td>
+        <td>
+          <button class="action-btn" onclick="deleteLoan(${index})">Устгах</button>
+          <button class="action-btn mark-btn" onclick="markAsCollected(${index})">Төлсөн</button>
+        </td>
+      `;
+        pendingTable.appendChild(row);
+      });
+
+      collectedLoans.forEach((loan) => {
+        collectedTotal += Number(loan.amount);
+        const row = document.createElement('tr');
+        row.innerHTML = `
+        <td>${loan.supplier}</td>
+        <td>$${loan.amount}</td>
+        <td>${loan.date}</td>
+      `;
+        collectedTable.appendChild(row);
+      });
+
+      pendingTotalDiv.textContent = `Total Pending: $${pendingTotal}`;
+      collectedTotalDiv.textContent = `Total Collected: $${collectedTotal}`;
+    }
+
+    loanForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const supplier = document.getElementById('supplier').value.trim();
+      const amount = Number(document.getElementById('amount').value);
+      const date = document.getElementById('date').value;
+
+      if (!supplier || !amount || amount <= 0 || !date) {
+        alert('Please fill out all fields correctly.');
+        return;
+      }
+
+      pendingLoans.push({ supplier, amount, date });
+      saveData();
+      renderLoans();
+      loanForm.reset();
+    });
+
+    function deleteLoan(index) {
+      if (confirm('Delete this loan?')) {
+        pendingLoans.splice(index, 1);
+        saveData();
+        renderLoans();
+      }
+    }
+
+    function markAsCollected(index) {
+      const loan = pendingLoans.splice(index, 1)[0];
+      collectedLoans.push(loan);
+      saveData();
+      renderLoans();
+    }
+
+    searchInput.addEventListener('input', function () {
+      const query = this.value.trim().toLowerCase();
+      searchTable.innerHTML = '';
+
+      if (!query) return;
+
+      const allLoans = [
+        ...pendingLoans.map(loan => ({ ...loan, status: 'Pending' })),
+        ...collectedLoans.map(loan => ({ ...loan, status: 'Collected' }))
+      ];
+
+      const filtered = allLoans.filter(loan => loan.supplier.toLowerCase().includes(query));
+
+      filtered.forEach(loan => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+        <td>${loan.supplier}</td>
+        <td>$${loan.amount}</td>
+        <td>${loan.date}</td>
+        <td>${loan.status}</td>
+      `;
+        searchTable.appendChild(row);
+      });
+    });
+
+    renderLoans();
+  </script>
+</body>
+
+</html>
